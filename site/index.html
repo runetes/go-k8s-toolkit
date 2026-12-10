@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>go-k8s-toolkit: Kubernetes client helpers for Go</title>
+  <meta name="description" content="A Go library to build rest configs, wrap controller-runtime clients in read-only mode, parse manifests and test against Kubernetes.">
+  <meta name="theme-color" content="#1f9f74">
+  <link rel="canonical" href="https://go-k8s-toolkit.runetes.dev/">
+  <link rel="icon" href="https://runetes.dev/assets/rune.svg" type="image/svg+xml">
+  <link rel="preload" href="https://runetes.dev/assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="https://runetes.dev/assets/fonts.css">
+  <link rel="stylesheet" href="https://runetes.dev/assets/style.css">
+  <link rel="stylesheet" href="https://runetes.dev/assets/docs.css">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="go-k8s-toolkit: Kubernetes client helpers for Go">
+  <meta property="og:description" content="Client configuration, read-only clients, manifest parsing and test helpers on top of client-go and controller-runtime.">
+  <meta property="og:url" content="https://go-k8s-toolkit.runetes.dev/">
+  <meta property="og:image" content="https://runetes.dev/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="https://runetes.dev/" aria-label="Runetes home">
+        <img src="https://runetes.dev/assets/rune.svg" alt="" width="24" height="24">
+        Runetes
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="https://runetes.dev/#writing">Writing</a>
+        <a href="https://runetes.dev/#open-source">Open source</a>
+      </nav>
+      <a class="button small" href="https://github.com/runetes/go-k8s-toolkit">GitHub</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="docs-hero">
+      <div class="wrap">
+        <div>
+          <h1>go-k8s-toolkit</h1>
+          <p class="lede">A Go library for the code around client-go and controller-runtime: kubeconfig loading, read-only clients, manifest parsing and test helpers. It is for people who write operators and cluster command line tools.</p>
+          <div class="actions">
+            <a class="button primary" href="#start">Get started</a>
+            <a class="button" href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit">Go reference</a>
+            <a class="button" href="https://github.com/runetes/go-k8s-toolkit">View the source</a>
+          </div>
+          <p class="origin">A community fork of <a href="https://github.com/adevinta/go-k8s-toolkit">adevinta/go-k8s-toolkit</a>, maintained by Runetes. MIT license.</p>
+        </div>
+        <figure class="terminal">
+          <figcaption>A client that refuses Create</figcaption>
+<pre>ro := k8s.ReadOnlyClient(c)
+
+<span class="note">// reads reach the API server</span>
+err := ro.List(ctx, &amp;v1.NamespaceList{})
+
+<span class="note">// Create stops in your process</span>
+err = ro.Create(ctx, ns)
+<span class="note">// Create not allowed in read-only mode</span>
+<span class="note">// Apply is not blocked: see Read-only client</span></pre>
+        </figure>
+      </div>
+    </section>
+
+    <div class="wrap docs">
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#why">Why it exists</a></li>
+          <li><a href="#start">Get a client</a></li>
+          <li><a href="#readonly">Read-only client</a></li>
+          <li><a href="#manifests">Manifests</a></li>
+          <li><a href="#testing">Testing</a></li>
+          <li><a href="#api">API overview</a></li>
+          <li><a href="#limits">Limits</a></li>
+          <li><a href="#contribute">Contribute</a></li>
+        </ol>
+      </nav>
+
+      <article class="doc">
+        <section id="why">
+          <h2>Why it exists</h2>
+          <p>A command line tool or operator needs the same few things before it does anything of its own. It has to find a kubeconfig, apply a context or an impersonated user, and offer a dry run that cannot change the cluster. Its tests have to load YAML, apply it and check what exists.</p>
+          <p>This library holds those pieces. It builds on <code>k8s.io/client-go</code> and <code>sigs.k8s.io/controller-runtime</code> and returns their types, so you can drop any part of it without rewriting the rest.</p>
+        </section>
+
+        <section id="start">
+          <h2>Get a client</h2>
+          <p>You need Go 1.22 or later. There are no tagged releases, so <code>go get</code> records a pseudo-version of the <code>main</code> branch.</p>
+<pre><code><span class="prompt">$ </span>go get github.com/runetes/go-k8s-toolkit@latest</code></pre>
+          <p>Chain the options you need, then call <code>Build</code> to get a <code>*rest.Config</code>:</p>
+<pre><code>import (
+	k8s "github.com/runetes/go-k8s-toolkit"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+func newClient(kubeconfig, kubeContext string) (client.Client, error) {
+	cfg, err := k8s.NewClientConfigBuilder().
+		WithKubeConfigPath(kubeconfig). // "" for the default
+		WithContext(kubeContext).       // "" for the current one
+		WithImpersonateUserName("jane").
+		WithImpersonateUserGroups("developers").
+		Build()
+	if err != nil {
+		return nil, err
+	}
+	return client.New(cfg, client.Options{})
+}</code></pre>
+          <p>Drop the two impersonation lines to connect as yourself.</p>
+
+          <h3>Which configuration wins</h3>
+          <ol>
+            <li>The path you pass to <code>WithKubeConfigPath</code>.</li>
+            <li>Otherwise the <code>KUBECONFIG</code> environment variable.</li>
+            <li>Otherwise <code>$HOME/.kube/config</code>.</li>
+          </ol>
+          <p>Only the first non-empty value of that list is tried. If it names a file that does not exist, no kubeconfig is loaded. With no kubeconfig and no server URL, client-go uses the pod's service account when it runs in a cluster, and returns an error elsewhere.</p>
+
+          <h3>Options</h3>
+          <div class="table">
+            <table>
+              <thead><tr><th scope="col">Method</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><td><code>WithKubeConfigPath</code></td><td>Loads this kubeconfig file.</td></tr>
+                <tr><td><code>WithContext</code></td><td>Selects a context, like <code>kubectl --context</code>.</td></tr>
+                <tr><td><code>WithServerURL</code></td><td>Forces the API server URL, whatever the kubeconfig says.</td></tr>
+                <tr><td><code>WithDefaultServerURL</code></td><td>Uses this URL when no server URL is forced and no kubeconfig file is found.</td></tr>
+                <tr><td><code>WithImpersonateUserName</code></td><td>Acts as another user, like <code>kubectl --as</code>.</td></tr>
+                <tr><td><code>WithImpersonateUserGroups</code></td><td>Sets impersonated groups, like <code>--as-group</code>.</td></tr>
+                <tr><td><code>WithTokenFile</code></td><td>Names a file that sits next to the kubeconfig found through <code>KUBECONFIG</code> or <code>$HOME</code>. Its content becomes the bearer token when the config has no token, client key or exec plugin.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="aside"><p>The token file is used byte for byte. Write it without a trailing newline.</p></div>
+        </section>
+
+        <section id="readonly">
+          <h2>Read-only client</h2>
+          <p><code>ReadOnlyClient</code> wraps any controller-runtime client. <code>Get</code> and <code>List</code> pass through. <code>Create</code>, <code>Update</code>, <code>Patch</code>, <code>Delete</code>, <code>DeleteAllOf</code> and the create, update and patch calls of subresources, status included, return an error and send nothing.</p>
+          <p>For a dry run that should carry on past writes, make them succeed silently:</p>
+<pre><code>func silent(c client.Client) client.Client {
+	// Writes return nil and send nothing.
+	return k8s.ReadOnlyClient(c, k8s.WithNoError())
+}</code></pre>
+          <p>Use <code>WithErrorBuilder(func(method string) error)</code> to return your own error. Subresource writes pass <code>"Update"</code> as the method name, whatever the call was.</p>
+          <div class="aside"><p><strong><code>Apply</code> is not blocked.</strong> The library is built against controller-runtime 0.17, whose client has no <code>Apply</code> method. If your module selects a version that has one (checked with 0.22.4), <code>ro.Apply(...)</code> writes to the cluster. Do not rely on the wrapper as a safety boundary there. Use RBAC for that.</p></div>
+        </section>
+
+        <section id="manifests">
+          <h2>Manifests</h2>
+          <p><code>ParseUnstructured</code> reads a multi-document YAML stream and skips documents that hold only comments. <code>SerialiseObjects</code> writes objects back as YAML separated by <code>---</code>. This function moves every object of a file to another namespace:</p>
+<pre><code>import (
+	"io"
+	"os"
+
+	k8s "github.com/runetes/go-k8s-toolkit"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/kubectl/pkg/scheme"
+)
+
+func rewrite(w io.Writer, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	objects, err := k8s.ParseUnstructured(f)
+	if err != nil {
+		return err
+	}
+	out := []runtime.Object{}
+	for _, o := range objects {
+		o.SetNamespace("staging")
+		out = append(out, o)
+	}
+	return k8s.SerialiseObjects(scheme.Scheme, w, out...)
+}</code></pre>
+          <p>To get typed objects such as <code>*v1.ConfigMap</code>, call <code>ParseKubernetesObjects(r, nil)</code>. It decodes with the kubectl scheme, so it knows the built-in types and not your custom resources.</p>
+        </section>
+
+        <section id="testing">
+          <h2>Testing</h2>
+          <p>The <code>testutils</code> package applies a manifest and checks the result. This test runs against the controller-runtime fake client:</p>
+<pre><code>import (
+	"context"
+	"strings"
+	"testing"
+
+	k8s "github.com/runetes/go-k8s-toolkit"
+	k8stest "github.com/runetes/go-k8s-toolkit/testutils"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+)
+
+const manifest = `
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+  namespace: demo
+data:
+  colour: green
+`
+
+func TestApplyManifest(t *testing.T) {
+	c := fake.NewClientBuilder().Build()
+
+	objects, err := k8s.ParseUnstructured(
+		strings.NewReader(manifest))
+	require.NoError(t, err)
+
+	var name string
+	var data map[string]interface{}
+	isConfigMap := k8stest.WithKind("ConfigMap")
+	objects = k8stest.FilterUnstructuredObjects(objects,
+		k8stest.ExtractObjectName(isConfigMap, &amp;name),
+		k8stest.ExtractObjectField(t, isConfigMap, &amp;data, "data"),
+	)
+
+	k8stest.CreateOrUpdateAll(t, context.Background(), c,
+		k8s.ToClientObject(objects)...)
+
+	k8stest.RequireHasObject(t, c, &amp;v1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: "demo",
+			Name:      name,
+		},
+	})
+	k8stest.AssertHasNoObject(t, c, &amp;v1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: "demo",
+			Name:      name,
+		},
+	})
+	assert.Equal(t, "green", data["colour"])
+}</code></pre>
+          <ul>
+            <li><code>CreateOrUpdateAll</code> applies the objects in passes, so an object that depends on a later one succeeds on the next pass. It fails the test when a pass creates or updates nothing and errors remain. It does not wait for the cluster to become ready.</li>
+            <li><code>ExtractObjectField</code> needs the exact type that unstructured data holds: <code>string</code>, <code>bool</code>, <code>int64</code>, <code>float64</code>, <code>map[string]interface{}</code> or <code>[]interface{}</code>.</li>
+            <li><code>AssertHasObject</code> and <code>RequireHasObject</code> fill the object you pass with what the server returns.</li>
+          </ul>
+
+          <h3>A real cluster with kind</h3>
+          <p><code>KinD.Start</code> downloads the kind binary (v0.29.0 by default) into <code>./.kind/bin</code>, creates the cluster if it does not exist, and waits until at least 8 pods run. You need Docker and network access. <code>testutils.IntegrationTest</code> comes from <a href="https://github.com/runetes/go-testutils-toolkit">go-testutils-toolkit</a> and skips the test unless <code>RUN_INTEGRATION_TESTS=true</code>.</p>
+<pre><code>import (
+	"testing"
+
+	k8s "github.com/runetes/go-k8s-toolkit"
+	testutils "github.com/runetes/go-testutils-toolkit"
+	"github.com/stretchr/testify/require"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+func TestAgainstKind(t *testing.T) {
+	testutils.IntegrationTest(t)
+
+	// Version is the node image tag: kindest/node:v1.29.2
+	cluster, err := k8s.DefaultKind.Start("it", "v1.29.2")
+	require.NoError(t, err)
+
+	cfg, err := k8s.NewClientConfigBuilder().
+		WithKubeConfigPath(cluster.KubeConfigPath()).
+		Build()
+	require.NoError(t, err)
+	c, err := client.New(cfg, client.Options{})
+	require.NoError(t, err)
+	_ = c // run your assertions against the cluster
+}</code></pre>
+          <p>The cluster stays after the test, and the next run reuses it. Remove it with <code>k8s.DefaultKind.Delete(cluster)</code>. Add <code>.kind/</code> to your <code>.gitignore</code>.</p>
+        </section>
+
+        <section id="api">
+          <h2>API overview</h2>
+          <h3>Package k8s</h3>
+          <div class="table">
+            <table>
+              <thead><tr><th scope="col">Symbol</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#ClientConfigBuilder"><code>ClientConfigBuilder</code></a></td><td>Builds a <code>*rest.Config</code>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#KubeConfigPath"><code>KubeConfigPath</code></a></td><td>Returns the kubeconfig that would be used, or <code>""</code>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#ReadOnlyClient"><code>ReadOnlyClient</code></a></td><td>Wraps a client and refuses writes, except <code>Apply</code> on newer controller-runtime.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#ParseUnstructured"><code>ParseUnstructured</code></a></td><td>YAML to unstructured objects.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#ParseKubernetesObjects"><code>ParseKubernetesObjects</code></a></td><td>YAML to typed objects.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#SerialiseObjects"><code>SerialiseObjects</code></a></td><td>Objects to YAML.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#ToUnstructured"><code>ToUnstructured</code></a></td><td>Typed objects to unstructured, with group, version and kind taken from your scheme.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#ToClientObject"><code>ToClientObject</code></a></td><td>Unstructured slice to <code>[]client.Object</code>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit#KinD"><code>KinD</code></a></td><td>Installs kind, then starts and deletes clusters.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Package testutils</h3>
+          <div class="table">
+            <table>
+              <thead><tr><th scope="col">Symbol</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils#CreateOrUpdateAll"><code>CreateOrUpdateAll</code></a></td><td>Applies a set of objects.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils#AssertHasObject"><code>AssertHasObject</code></a></td><td>Checks that an object exists. <code>Require</code> variant stops the test.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils#AssertHasNoObject"><code>AssertHasNoObject</code></a></td><td>Checks that an object does not exist. <code>Require</code> variant stops the test.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils#FilterUnstructuredObjects"><code>FilterUnstructuredObjects</code></a></td><td>Runs filters over parsed objects.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils#ExcludeObject"><code>ExcludeObject</code></a></td><td>Drops the objects a selector matches.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils#ObjectSelector"><code>ObjectSelector</code></a></td><td><code>WithKind</code>, <code>WithName</code>, <code>WithNamespace</code>, combined with <code>And</code>.</td></tr>
+                <tr><td><a href="https://pkg.go.dev/github.com/runetes/go-k8s-toolkit/testutils#ExtractObjectField"><code>ExtractObjectField</code></a></td><td>Copies a field out. See also <code>ExtractObjectName</code> and <code>ExtractObjectNamespace</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="limits">
+          <h2>Limits</h2>
+          <ul>
+            <li><code>ReadOnlyClient</code> does not block <code>Apply</code> on newer controller-runtime, as described <a href="#readonly">above</a>.</li>
+            <li><code>KUBECONFIG</code> with several files separated by <code>:</code> is not supported. No file is loaded.</li>
+            <li>In a pod with no kubeconfig, <code>WithServerURL</code> or <code>WithDefaultServerURL</code> turns off the service account: you get that URL with no credentials. Impersonation options are ignored when client-go falls back to the in-cluster configuration.</li>
+            <li>The <code>With...</code> methods of one builder share state. Call <code>NewClientConfigBuilder()</code> again for each configuration instead of branching from a common base.</li>
+            <li><code>CreateOrUpdateAll</code> replaces the content of existing objects with yours. If one object keeps failing while another counts as updated on each pass, it loops without delay until the test times out.</li>
+            <li><code>KinD.Start</code> sets <code>KUBECONFIG</code> for the whole process and has no timeout while it waits for pods.</li>
+            <li><code>KinD.Install</code> does not check the HTTP status of the download, so a wrong version leaves an error page in place of the binary. Delete <code>.kind/bin</code> to retry.</li>
+            <li><code>KinDForVersion</code> ignores its argument and returns <code>DefaultKind</code>.</li>
+          </ul>
+        </section>
+
+        <section id="contribute">
+          <h2>Develop and contribute</h2>
+<pre><code><span class="prompt">$ </span>git clone https://github.com/runetes/go-k8s-toolkit
+<span class="prompt">$ </span>cd go-k8s-toolkit
+<span class="note"># no Docker needed</span>
+<span class="prompt">$ </span>go test -skip TestKind ./...
+<span class="note"># everything: creates a kind cluster, needs Docker</span>
+<span class="prompt">$ </span>go test ./...</code></pre>
+          <p>Open a pull request against <code>main</code>. Read the <a href="https://github.com/runetes/go-k8s-toolkit/blob/main/CONTRIBUTING.md">contributing guide</a> first.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <img src="https://runetes.dev/assets/rune.svg" alt="" width="32" height="32">
+        <p>Runetes comes from <b>ᚱ</b> Raidho, the rune of the journey, and <i>-netes</i>, for the platforms we ran.</p>
+      </div>
+      <ul>
+        <li><a href="https://runetes.dev/">runetes.dev</a></li>
+        <li><a href="https://github.com/runetes/go-k8s-toolkit/issues">Report an issue</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

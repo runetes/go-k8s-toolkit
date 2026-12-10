@@ -1,11 +1,13 @@
-module github.com/adevinta/go-k8s-toolkit
+module github.com/runetes/go-k8s-toolkit
 
 go 1.22
 
 require (
-	github.com/adevinta/go-system-toolkit v0.0.0-20240912143443-133d8c380cfc
-	github.com/adevinta/go-testutils-toolkit v0.0.0-20240913074508-af35ec32d0a7
+	github.com/cenkalti/backoff v2.2.1+incompatible
 	github.com/google/uuid v1.3.0
+	github.com/runetes/go-system-toolkit v0.0.0-20261210124107-62caeb841d42
+	github.com/runetes/go-testutils-toolkit v0.0.0-20261210124132-8fbc03c9dcee
+	github.com/sirupsen/logrus v1.9.0
 	github.com/spf13/afero v1.8.2
 	github.com/stretchr/testify v1.8.4
 	k8s.io/api v0.29.0
@@ -13,6 +15,23 @@ require (
 	k8s.io/client-go v0.29.0
 	k8s.io/kubectl v0.23.0
 	sigs.k8s.io/controller-runtime v0.17.2
+)
+
+require (
+	github.com/beorn7/perks v1.0.1 // indirect
+	github.com/cespare/xxhash/v2 v2.2.0 // indirect
+	github.com/fsnotify/fsnotify v1.7.0 // indirect
+	github.com/golang/groupcache v0.0.0-20210331224755-41bb18bfe9da // indirect
+	github.com/google/go-cmp v0.6.0 // indirect
+	github.com/matttproud/golang_protobuf_extensions/v2 v2.0.0 // indirect
+	github.com/prometheus/client_golang v1.18.0 // indirect
+	github.com/prometheus/client_model v0.5.0 // indirect
+	github.com/prometheus/common v0.45.0 // indirect
+	github.com/prometheus/procfs v0.12.0 // indirect
+	golang.org/x/exp v0.0.0-20220722155223-a9213eeb770e // indirect
+	gomodules.xyz/jsonpatch/v2 v2.4.0 // indirect
+	k8s.io/apiextensions-apiserver v0.29.0 // indirect
+	k8s.io/component-base v0.29.0 // indirect
 )
 
 require (
@@ -37,6 +56,7 @@ require (
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/pmezard/go-difflib v1.0.0 // indirect
+	github.com/runetes/go-log-toolkit v0.0.0-20261210124131-e5a18c931fd4
 	github.com/spf13/pflag v1.0.5 // indirect
 	golang.org/x/net v0.19.0 // indirect
 	golang.org/x/oauth2 v0.12.0 // indirect

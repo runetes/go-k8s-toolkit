@@ -3,8 +3,8 @@ package testutils_test
 import (
 	"testing"
 
-	k8stestutils "github.com/adevinta/go-k8s-toolkit/testutils"
-	testutils "github.com/adevinta/go-testutils-toolkit"
+	k8stestutils "github.com/runetes/go-k8s-toolkit/testutils"
+	testutils "github.com/runetes/go-testutils-toolkit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	k8s "github.com/adevinta/go-k8s-toolkit"
-	log "github.com/adevinta/go-log-toolkit"
-	"github.com/adevinta/go-testutils-toolkit"
+	k8s "github.com/runetes/go-k8s-toolkit"
+	log "github.com/runetes/go-log-toolkit"
+	"github.com/runetes/go-testutils-toolkit"
 	"github.com/cenkalti/backoff"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"

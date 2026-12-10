@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	k8stestutils "github.com/adevinta/go-k8s-toolkit/testutils"
-	testutils "github.com/adevinta/go-testutils-toolkit"
+	k8stestutils "github.com/runetes/go-k8s-toolkit/testutils"
+	testutils "github.com/runetes/go-testutils-toolkit"
 	"github.com/stretchr/testify/assert"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

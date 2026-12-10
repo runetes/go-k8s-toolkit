@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/adevinta/go-testutils-toolkit"
+	"github.com/runetes/go-testutils-toolkit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/controller-runtime/pkg/client"

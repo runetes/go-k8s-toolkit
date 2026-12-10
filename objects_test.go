@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	k8s "github.com/adevinta/go-k8s-toolkit"
+	k8s "github.com/runetes/go-k8s-toolkit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"

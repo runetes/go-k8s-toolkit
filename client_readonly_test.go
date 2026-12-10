@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	k8s "github.com/adevinta/go-k8s-toolkit"
+	k8s "github.com/runetes/go-k8s-toolkit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"

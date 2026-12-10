@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	system "github.com/adevinta/go-system-toolkit"
+	system "github.com/runetes/go-system-toolkit"
 	restclient "k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
